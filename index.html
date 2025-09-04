@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>РосМессенджер</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; height: 100vh; display: flex; background: #f0f2f5; }
+    .sidebar { width: 300px; background: #ffffff; border-right: 1px solid #ddd; display: flex; flex-direction: column; overflow: hidden; }
+    .sidebar-header { padding: 15px; border-bottom: 1px solid #eee; background: #f5f5f5; }
+    .sidebar-header h2 { font-size: 18px; color: #1a73e8; }
+    .chats-list { flex: 1; overflow-y: auto; }
+    .chat-item { padding: 12px; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .chat-item:hover { background: #f1f1f1; }
+    .avatar { width: 40px; height: 40px; background: #1a73e8; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .online::after { content: ''; position: absolute; bottom: 0; right: 0; width: 8px; height: 8px; background: #34a853; border-radius: 50%; border: 2px solid #fff; }
+    .chat-info { flex: 1; }
+    .chat-name { font-weight: 600; font-size: 15px; }
+    .last-message { font-size: 13px; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+    .chat-time { font-size: 12px; color: #888; }
+    .chat-container { flex: 1; display: flex; flex-direction: column; }
+    .chat-header { padding: 15px; border-bottom: 1px solid #ddd; background: #f5f5f5; }
+    .chat-header h2 { font-size: 16px; color: #333; }
+    #chat { flex: 1; overflow-y: auto; padding: 15px; background: #eaeaea; display: flex; flex-direction: column; }
+    .message { max-width: 70%; padding: 8px 12px; margin: 5px 0; border-radius: 18px; word-wrap: break-word; }
+    .my-message { background: #1a73e8; color: white; margin-left: auto; }
+    .other-message { background: #f1f1f1; color: black; margin-right: auto; }
+    .msg-header { font-size: 0.9em; margin-bottom: 4px; }
+    .msg-time { font-size: 0.75em; opacity: 0.8; margin-top: 4px; text-align: right; }
+    .input-area { display: flex; padding: 10px; background: white; border-top: 1px solid #ddd; }
+    #message { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; }
+    #send-btn, #stickers-btn { margin-left: 10px; padding: 0 16px; background: #1a73e8; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; }
+    #stickers-btn:hover, #send-btn:hover { background: #0d5bb4; }
+    .stickers-panel { display: none; padding: 10px; background: #f1f1f1; border-top: 1px solid #ddd; text-align: center; }
+    .sticker { display: inline-block; font-size: 30px; margin: 5px; cursor: pointer; }
+    .sticker:hover { transform: scale(1.2); transition: 0.2s; }
+  </style>
+</head>
+<body>
+
+  <!-- Экраны -->
+  <div id="step1" class="auth-screen" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;text-align:center;">
+    <h1>🇷🇺 РосМессенджер</h1>
+    <p>Войдите по номеру телефона</p>
+    <input type="tel" id="phone" placeholder="+79991234567" style="padding:12px;width:280px;" />
+    <button onclick="sendCode()" style="padding:12px 24px;background:#1a73e8;color:white;border:none;border-radius:8px;margin-top:10px;">Получить код</button>
+  </div>
+
+  <div id="step2" class="auth-screen" style="display:none;flex-direction:column;align-items:center;justify-content:center;height:100vh;">
+    <h2>Введите код</h2>
+    <p>Посмотрите в консоль сервера</p>
+    <input type="text" id="code" placeholder="1234" maxlength="4" style="padding:12px;width:100px;" />
+    <button onclick="verifyCode()" style="padding:12px 24px;background:#1a73e8;color:white;border:none;border-radius:8px;">Войти</button>
+    <a href="#" onclick="show('step1')" style="color:#1a73e8;margin-top:10px;">← Назад</a>
+  </div>
+
+  <div id="step3" style="display:none; width:100%; height:100%; display:flex;">
+    <div class="sidebar">
+      <div class="sidebar-header"><h2>Чаты</h2></div>
+      <div class="chats-list" id="chats-list"></div>
+    </div>
+    <div class="chat-container">
+      <div class="chat-header"><h2 id="current-chat-title">Выберите чат</h2></div>
+      <div id="chat"></div>
+      <div class="input-area">
+        <input type="text" id="message" placeholder="Сообщение..." />
+        <button id="stickers-btn" onclick="toggleStickers()">😊</button>
+        <button id="send-btn" onclick="sendMessage()">Отправить</button>
+      </div>
+      <div class="stickers-panel" id="stickers-panel">
+        <div class="sticker" onclick="sendSticker('🙂')">🙂</div>
+        <div class="sticker" onclick="sendSticker('😂')">😂</div>
+        <div class="sticker" onclick="sendSticker('🚀')">🚀</div>
+        <div class="sticker" onclick="sendSticker('🔥')">🔥</div>
+        <div class="sticker" onclick="sendSticker('❤️')">❤️</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function show(step) {
+      ['step1','step2','step3'].forEach(id=>document.getElementById(id).style.display=id===step?'flex':'none');
+    }
+
+    let userPhone = localStorage.getItem('userPhone') || '';
+    let userName = localStorage.getItem('userName') || '';
+    let currentChatId = null;
+    let ws = null;
+
+    if (userName && userPhone) { show('step3'); initApp(); } else { show('step1'); }
+
+    async function sendCode() {
+      userPhone = document.getElementById('phone').value.trim();
+      if (!userPhone) return alert('Введите номер');
+      try {
+        const res = await fetch('/api/send-otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:userPhone})});
+        if (res.ok) { alert('Код в консоли сервера'); show('step2'); } 
+        else { const data = await res.json(); alert(data.error || 'Ошибка'); }
+      } catch { alert('Ошибка сети'); }
+    }
+
+    async function verifyCode() {
+      const code = document.getElementById('code').value.trim();
+      if (!code || code.length !== 4) return alert('4 цифры');
+      try {
+        const res = await fetch('/api/verify-otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:userPhone,code})});
+        if (res.ok) {
+          const name = prompt('Имя:', 'Пользователь') || 'Аноним';
+          localStorage.setItem('userName', name);
+          userName = name;
+          show('step3');
+          initApp();
+        } else { const data = await res.json(); alert(data.error || 'Ошибка'); }
+      } catch { alert('Ошибка'); }
+    }
+
+    async function initApp() {
+      await loadChats();
+      setupWebSocket();
+    }
+
+    async function loadChats() {
+      const res = await fetch('/api/chats');
+      const chats = await res.json();
+      const chatsList = document.getElementById('chats-list');
+      chatsList.innerHTML = '';
+      Object.entries(chats).forEach(([id, chat]) => {
+        const el = document.createElement('div');
+        el.className = 'chat-item';
+        el.onclick = () => openChat(id, chat.name);
+        el.innerHTML = `
+          <div class="avatar">${chat.name[0]}</div>
+          <div class="chat-info">
+            <div class="chat-name">${chat.name}</div>
+            <div class="last-message">Нажмите, чтобы начать</div>
+          </div>
+        `;
+        chatsList.appendChild(el);
+      });
+    }
+
+    async function openChat(chatId, chatName) {
+      currentChatId = chatId;
+      document.getElementById('current-chat-title').textContent = chatName;
+      await loadMessages(chatId);
+    }
+
+    async function loadMessages(chatId) {
+      const res = await fetch(`/api/messages/${chatId}`);
+      const messages = await res.json();
+      const chatEl = document.getElementById('chat');
+      chatEl.innerHTML = '';
+      messages.forEach(msg => {
+        addMessageToChat(msg.sender, msg.text, formatTime(msg.time), msg.sender === userName);
+      });
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function formatTime(iso) {
+      return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function addMessageToChat(sender, text, time, isMy) {
+      const chatEl = document.getElementById('chat');
+      const el = document.createElement('div');
+      el.className = 'message';
+      el.classList.add(isMy ? 'my-message' : 'other-message');
+      el.innerHTML = `<div class="msg-header"><b>${sender}</b></div><div>${text}</div><div class="msg-time">${time}</div>`;
+      chatEl.appendChild(el);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function setupWebSocket() {
+      ws = new WebSocket('ws://localhost:3000');
+      ws.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.type === 'new-message' && data.chatId === currentChatId) {
+            addMessageToChat(data.message.sender, data.message.text, formatTime(data.message.time), data.message.sender === userName);
+          }
+        } catch (err) { console.error(err); }
+      };
+    }
+
+    function sendMessage() {
+      const input = document.getElementById('message');
+      const text = input.value.trim();
+      if (!text || !currentChatId) return;
+      ws.send(JSON.stringify({ chatId: currentChatId, sender: userName, text }));
+      input.value = '';
+    }
+
+    function toggleStickers() {
+      const panel = document.getElementById('stickers-panel');
+      panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function sendSticker(sticker) {
+      if (!currentChatId) return;
+      ws.send(JSON.stringify({ chatId: currentChatId, sender: userName, text: sticker, type: 'sticker' }));
+      document.getElementById('stickers-panel').style.display = 'none';
+    }
+
+    document.getElementById('message').addEventListener('keypress', e => {
+      if (e.key === 'Enter') sendMessage();
+    });
+  </script>
+</body>
+</html>

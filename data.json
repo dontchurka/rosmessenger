@@ -1,0 +1,30 @@
+{
+  "chats": {
+    "general": {
+      "name": "Общий чат",
+      "type": "group"
+    }
+  },
+  "messages": {
+    "general": [
+      {
+        "sender": "Марина",
+        "text": "❤️",
+        "type": "sticker",
+        "time": "2025-09-04T17:37:11.339Z"
+      },
+      {
+        "sender": "Пользователь",
+        "text": "Привет",
+        "type": "text",
+        "time": "2025-09-04T17:37:38.488Z"
+      },
+      {
+        "sender": "Марина",
+        "text": "Привет",
+        "type": "text",
+        "time": "2025-09-04T17:39:39.505Z"
+      }
+    ]
+  }
+}
